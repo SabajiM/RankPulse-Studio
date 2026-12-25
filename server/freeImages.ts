@@ -157,6 +157,7 @@ const ASPECT_DIMENSIONS: Record<VisualAspectRatio, { width: number; height: numb
   '1:1': { width: 1024, height: 1024 },
   '16:9': { width: 1024, height: 576 },
   '4:5': { width: 832, height: 1024 },
+  '2:3': { width: 768, height: 1152 },
   '9:16': { width: 576, height: 1024 },
 };
 

@@ -116,6 +116,12 @@ function createInitialDraft(): {
     ].join('\n'),
     hashtags: ['#SEO', '#SaaS', '#ContentMarketing', '#GrowthStrategy', '#IndieHackers', '#DigitalMarketing'],
     socialCopy: {
+      pinterest:
+        'Programmatic SEO Playbook for B2B SaaS Startups (2026) — Learn how to design high-intent landing page templates, build compounding search traffic, and distribute visuals across social channels. Save this guide for your next growth sprint.',
+      instagram:
+        'Compounding organic traffic starts with high-utility content architecture.\n\nSave this 2026 B2B SaaS SEO workflow for your next launch sprint.\n\n#SEO #SaaS #ContentStrategy #GrowthMarketing',
+      facebook:
+        'Paid acquisition costs keep climbing for B2B SaaS teams—so we put together our 2026 Programmatic SEO Playbook.\n\nInside the guide:\n- How to structure data-backed landing pages that avoid thin-content penalties\n- Picking high-intent long-tail keywords that convert\n- Distributing every new page across Pinterest, Instagram, Facebook, and open social feeds\n\nWhich organic growth channel has delivered the best ROI for your team this year?',
       bluesky:
         'Paid acquisition keeps getting pricier. Here is our 2026 playbook for building programmatic SEO pages that actually convert—plus multi-channel distribution workflows. #SEO #SaaS',
       mastodon:
@@ -123,8 +129,6 @@ function createInitialDraft(): {
       linkedin:
         'Most programmatic SEO projects fail for one simple reason: thin templates with zero original data.\n\nIn our new 2026 SaaS playbook, we break down:\n- How to pick high-intent long-tail modifiers\n- Structuring page templates that earn real backlinks\n- Distributing every launch across open social networks\n\nWhat organic channel is driving your best signups right now?',
       x: 'Programmatic SEO only works when every page delivers original data, not swapped city names. Here is our 2026 B2B SaaS framework for compounding organic traffic. #SEO #SaaS',
-      instagram:
-        'Compounding organic traffic starts with high-utility content architecture.\n\nSave this 2026 B2B SaaS SEO workflow for your next launch sprint.\n\n#SEO #SaaS #ContentStrategy #GrowthMarketing',
       telegram:
         'New SEO Playbook: How B2B SaaS startups scale organic traffic with data-backed programmatic pages and cross-platform distribution.',
       discord:
@@ -388,6 +392,7 @@ function StudioWorkspace() {
           hashtags: draft.hashtags,
           socialCopy: draft.socialCopy,
           imageDataUrl: renderedImage || undefined,
+          externalImageUrl: draft.visualConfig.externalImageUrl || undefined,
         }),
       });
       const data = (await resp.json()) as { results?: PublishResultItem[]; error?: string };
@@ -776,7 +781,7 @@ function StudioWorkspace() {
                       SEO & Social Campaign Generator
                     </h1>
                     <p className="text-sm text-slate-600 mt-1">
-                      Generate search-optimized articles, 7 platform-native social posts, and high-resolution social graphics from one brief.
+                      Generate search-optimized articles, 9 platform-native social posts (including Pinterest, Instagram & Facebook), and high-resolution social graphics from one brief.
                     </p>
                   </div>
 

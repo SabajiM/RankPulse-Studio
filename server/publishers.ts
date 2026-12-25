@@ -4,6 +4,7 @@ import type {
   PublishResultItem,
   SocialCopyMap,
 } from '../src/types.ts';
+import { storeTempMedia } from './tempMedia.ts';
 import { assertSafeDiscordWebhookUrl, assertSafeHttpsOrigin } from './urlGuard.ts';
 
 export interface PublishPayload {
@@ -15,6 +16,7 @@ export interface PublishPayload {
   hashtags: string[];
   socialCopy: SocialCopyMap;
   imageDataUrl?: string;
+  externalImageUrl?: string;
 }
 
 export function getPublishChannelStatuses(): ChannelStatusInfo[] {
@@ -39,6 +41,41 @@ export function getPublishChannelStatuses(): ChannelStatusInfo[] {
   })();
 
   return [
+    {
+      id: 'pinterest',
+      name: 'Pinterest',
+      category: 'Social Network',
+      configured: Boolean(process.env.PINTEREST_ACCESS_TOKEN && process.env.PINTEREST_BOARD_ID),
+      supportsImage: true,
+      freeTierSummary: 'Free Pinterest API v5 for direct Pin image uploads with SEO titles and descriptions.',
+      docsUrl: 'https://developers.pinterest.com/apps/',
+      envVars: ['PINTEREST_ACCESS_TOKEN', 'PINTEREST_BOARD_ID'],
+      maxChars: 500,
+    },
+    {
+      id: 'instagram',
+      name: 'Instagram',
+      category: 'Social Network',
+      configured: Boolean(
+        process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID && process.env.INSTAGRAM_ACCESS_TOKEN
+      ),
+      supportsImage: true,
+      freeTierSummary: 'Free Meta Instagram Graph API for Business & Creator accounts (photo + caption).',
+      docsUrl: 'https://developers.facebook.com/docs/instagram-platform/instagram-graph-api',
+      envVars: ['INSTAGRAM_BUSINESS_ACCOUNT_ID', 'INSTAGRAM_ACCESS_TOKEN'],
+      maxChars: 2200,
+    },
+    {
+      id: 'facebook',
+      name: 'Facebook Page',
+      category: 'Social Network',
+      configured: Boolean(process.env.FACEBOOK_PAGE_ID && process.env.FACEBOOK_PAGE_ACCESS_TOKEN),
+      supportsImage: true,
+      freeTierSummary: 'Free Meta Pages Graph API supporting native photo posts and feed updates.',
+      docsUrl: 'https://developers.facebook.com/apps/',
+      envVars: ['FACEBOOK_PAGE_ID', 'FACEBOOK_PAGE_ACCESS_TOKEN'],
+      maxChars: 2200,
+    },
     {
       id: 'bluesky',
       name: 'Bluesky',
@@ -672,7 +709,262 @@ async function publishWordPress(payload: PublishPayload): Promise<PublishResultI
   };
 }
 
+async function publishPinterest(payload: PublishPayload): Promise<PublishResultItem> {
+  const token = process.env.PINTEREST_ACCESS_TOKEN;
+  const boardId = process.env.PINTEREST_BOARD_ID;
+  if (!token || !boardId) {
+    return {
+      platform: 'pinterest',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Configure PINTEREST_ACCESS_TOKEN and PINTEREST_BOARD_ID in Settings > Secrets.',
+    };
+  }
+
+  const decoded = decodeImageDataUrl(payload.imageDataUrl);
+  let mediaSource: Record<string, unknown>;
+  if (decoded) {
+    mediaSource = {
+      source_type: 'image_base64',
+      content_type: decoded.mimeType === 'image/png' ? 'image/png' : 'image/jpeg',
+      data: decoded.buffer.toString('base64'),
+    };
+  } else if (payload.externalImageUrl && payload.externalImageUrl.startsWith('https://')) {
+    mediaSource = {
+      source_type: 'image_url',
+      url: payload.externalImageUrl,
+    };
+  } else {
+    return {
+      platform: 'pinterest',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Pinterest requires an image graphic. Open Visual Studio to ensure the canvas is rendered.',
+    };
+  }
+
+  const resp = await fetch('https://api.pinterest.com/v5/pins', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      board_id: boardId,
+      title: payload.seoTitle.slice(0, 100),
+      description: (payload.socialCopy.pinterest || payload.metaDescription || payload.seoTitle).slice(0, 800),
+      alt_text: payload.seoTitle.slice(0, 500),
+      media_source: mediaSource,
+    }),
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    return {
+      platform: 'pinterest',
+      status: 'failed',
+      publishedUrl: '',
+      message: `Pinterest API v5 returned HTTP ${resp.status}${errText ? `: ${errText.slice(0, 160)}` : ''}`,
+    };
+  }
+
+  const data = (await resp.json()) as { id?: string };
+  const publishedUrl = data.id ? `https://www.pinterest.com/pin/${encodeURIComponent(data.id)}/` : '';
+  return {
+    platform: 'pinterest',
+    status: 'published',
+    publishedUrl,
+    message: 'Published Pin graphic to Pinterest board.',
+  };
+}
+
+async function publishFacebook(payload: PublishPayload): Promise<PublishResultItem> {
+  const pageId = process.env.FACEBOOK_PAGE_ID;
+  const accessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
+  if (!pageId || !accessToken) {
+    return {
+      platform: 'facebook',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Configure FACEBOOK_PAGE_ID and FACEBOOK_PAGE_ACCESS_TOKEN in Settings > Secrets.',
+    };
+  }
+
+  const message = (payload.socialCopy.facebook || payload.seoTitle).slice(0, 2900);
+  const decoded = decodeImageDataUrl(payload.imageDataUrl);
+
+  let resp: Response;
+  if (decoded) {
+    const form = new FormData();
+    form.append(
+      'source',
+      new Blob([new Uint8Array(decoded.buffer)], { type: decoded.mimeType }),
+      `campaign-post.${decoded.ext}`
+    );
+    form.append('message', message);
+    form.append('access_token', accessToken);
+    resp = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(pageId)}/photos`, {
+      method: 'POST',
+      body: form,
+    });
+  } else {
+    resp = await fetch(`https://graph.facebook.com/v22.0/${encodeURIComponent(pageId)}/feed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message, access_token: accessToken }),
+    });
+  }
+
+  if (!resp.ok) {
+    const errData = (await resp.json().catch(() => ({}))) as { error?: { message?: string } };
+    return {
+      platform: 'facebook',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        errData.error?.message?.slice(0, 220) ||
+        `Facebook Graph API returned HTTP ${resp.status}.`,
+    };
+  }
+
+  const data = (await resp.json()) as { id?: string; post_id?: string };
+  const targetId = data.post_id || data.id || '';
+  const publishedUrl = targetId ? `https://www.facebook.com/${encodeURIComponent(targetId)}` : '';
+  return {
+    platform: 'facebook',
+    status: 'published',
+    publishedUrl,
+    message: decoded ? 'Published photo post to Facebook Page.' : 'Published update to Facebook Page.',
+  };
+}
+
+async function publishInstagram(payload: PublishPayload): Promise<PublishResultItem> {
+  const igAccountId = process.env.INSTAGRAM_BUSINESS_ACCOUNT_ID;
+  const accessToken = process.env.INSTAGRAM_ACCESS_TOKEN;
+  if (!igAccountId || !accessToken) {
+    return {
+      platform: 'instagram',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        'Configure INSTAGRAM_BUSINESS_ACCOUNT_ID and INSTAGRAM_ACCESS_TOKEN in Settings > Secrets.',
+    };
+  }
+
+  let publicImageUrl = '';
+  const appUrlRaw = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const decoded = decodeImageDataUrl(payload.imageDataUrl);
+
+  if (decoded && appUrlRaw.startsWith('https://')) {
+    const token = storeTempMedia(decoded.buffer, decoded.mimeType);
+    publicImageUrl = `${appUrlRaw}/api/temp-media/${token}`;
+  } else if (payload.externalImageUrl && payload.externalImageUrl.startsWith('https://')) {
+    publicImageUrl = payload.externalImageUrl;
+  }
+
+  if (!publicImageUrl) {
+    return {
+      platform: 'instagram',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        'Instagram Graph API requires a public HTTPS image URL (ensure APP_URL is configured or select a stock photo).',
+    };
+  }
+
+  const caption = (payload.socialCopy.instagram || payload.seoTitle).slice(0, 2200);
+
+  // Step 1: Create media container
+  const createResp = await fetch(
+    `https://graph.facebook.com/v22.0/${encodeURIComponent(igAccountId)}/media`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        image_url: publicImageUrl,
+        caption,
+        access_token: accessToken,
+      }),
+    }
+  );
+
+  if (!createResp.ok) {
+    const errData = (await createResp.json().catch(() => ({}))) as { error?: { message?: string } };
+    return {
+      platform: 'instagram',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        errData.error?.message?.slice(0, 220) ||
+        `Instagram container creation failed (HTTP ${createResp.status}).`,
+    };
+  }
+
+  const container = (await createResp.json()) as { id?: string };
+  if (!container.id) {
+    return {
+      platform: 'instagram',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Instagram did not return a media container ID.',
+    };
+  }
+
+  // Step 2: Publish media container
+  const publishResp = await fetch(
+    `https://graph.facebook.com/v22.0/${encodeURIComponent(igAccountId)}/media_publish`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        creation_id: container.id,
+        access_token: accessToken,
+      }),
+    }
+  );
+
+  if (!publishResp.ok) {
+    const errData = (await publishResp.json().catch(() => ({}))) as { error?: { message?: string } };
+    return {
+      platform: 'instagram',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        errData.error?.message?.slice(0, 220) ||
+        `Instagram media publish failed (HTTP ${publishResp.status}).`,
+    };
+  }
+
+  const published = (await publishResp.json()) as { id?: string };
+  let permalink = '';
+  if (published.id) {
+    try {
+      const linkResp = await fetch(
+        `https://graph.facebook.com/v22.0/${encodeURIComponent(published.id)}?fields=permalink&access_token=${encodeURIComponent(accessToken)}`
+      );
+      if (linkResp.ok) {
+        const linkData = (await linkResp.json()) as { permalink?: string };
+        if (typeof linkData.permalink === 'string' && linkData.permalink.startsWith('https://')) {
+          permalink = linkData.permalink;
+        }
+      }
+    } catch {
+      // Optional permalink lookup
+    }
+  }
+
+  return {
+    platform: 'instagram',
+    status: 'published',
+    publishedUrl: permalink,
+    message: 'Published image post to Instagram Business account.',
+  };
+}
+
 const HANDLERS: Record<PublishPlatformId, (payload: PublishPayload) => Promise<PublishResultItem>> = {
+  pinterest: publishPinterest,
+  instagram: publishInstagram,
+  facebook: publishFacebook,
   bluesky: publishBluesky,
   mastodon: publishMastodon,
   devto: publishDevto,

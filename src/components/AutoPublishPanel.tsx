@@ -134,7 +134,7 @@ export const AutoPublishPanel: React.FC<AutoPublishPanelProps> = ({
       {configuredCount === 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-600">
           <span>
-            Add any free platform API key (Bluesky, Mastodon, Dev.to, Hashnode, Telegram, Discord, LinkedIn, or WordPress) in Settings &gt; Secrets to enable one-click publishing.
+            Add any free platform API key (Pinterest, Instagram, Facebook, Bluesky, Mastodon, Dev.to, Hashnode, Telegram, Discord, LinkedIn, or WordPress) in Settings &gt; Secrets to enable one-click publishing.
           </span>
           <button
             type="button"

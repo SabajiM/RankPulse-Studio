@@ -8,15 +8,20 @@ export type ToneOption =
 export type CampaignStatus = 'draft' | 'ready' | 'published' | 'archived';
 
 export type SocialCopyPlatform =
+  | 'pinterest'
+  | 'instagram'
+  | 'facebook'
   | 'bluesky'
   | 'mastodon'
   | 'linkedin'
   | 'x'
-  | 'instagram'
   | 'telegram'
   | 'discord';
 
 export type PublishPlatformId =
+  | 'pinterest'
+  | 'instagram'
+  | 'facebook'
   | 'bluesky'
   | 'mastodon'
   | 'devto'
@@ -32,16 +37,18 @@ export type VisualTemplateId =
   | 'bold-poster'
   | 'quote-card';
 
-export type VisualAspectRatio = '1:1' | '16:9' | '4:5' | '9:16';
+export type VisualAspectRatio = '1:1' | '16:9' | '4:5' | '2:3' | '9:16';
 
 export type FreeImageProviderId = 'huggingface' | 'pexels' | 'pixabay' | 'unsplash';
 
 export interface SocialCopyMap {
+  pinterest: string;
+  instagram: string;
+  facebook: string;
   bluesky: string;
   mastodon: string;
   linkedin: string;
   x: string;
-  instagram: string;
   telegram: string;
   discord: string;
 }

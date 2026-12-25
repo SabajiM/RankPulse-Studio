@@ -134,7 +134,7 @@
         },
         "platform": {
           "type": "string",
-          "enum": ["bluesky", "mastodon", "devto", "hashnode", "telegram", "discord", "linkedin", "wordpress"],
+          "enum": ["pinterest", "instagram", "facebook", "bluesky", "mastodon", "devto", "hashnode", "telegram", "discord", "linkedin", "wordpress"],
           "description": "Target social media or blogging platform."
         },
         "status": {

@@ -30,10 +30,11 @@ const RATIO_SPECS: Record<
   VisualAspectRatio,
   { width: number; height: number; label: string; usage: string }
 > = {
-  '16:9': { width: 1200, height: 675, label: '16:9 Landscape', usage: 'Dev.to · X · LinkedIn · Blog' },
-  '1:1': { width: 1080, height: 1080, label: '1:1 Square', usage: 'Instagram · Bluesky · Mastodon' },
-  '4:5': { width: 1080, height: 1350, label: '4:5 Portrait', usage: 'Instagram Feed · LinkedIn Carousel' },
-  '9:16': { width: 1080, height: 1920, label: '9:16 Vertical', usage: 'Stories · Reels · Telegram' },
+  '16:9': { width: 1200, height: 675, label: '16:9 Landscape', usage: 'Facebook · LinkedIn · Dev.to · X' },
+  '1:1': { width: 1080, height: 1080, label: '1:1 Square', usage: 'Instagram · Facebook · Bluesky' },
+  '4:5': { width: 1080, height: 1350, label: '4:5 Portrait', usage: 'Instagram Feed · Facebook' },
+  '2:3': { width: 1000, height: 1500, label: '2:3 Pinterest Pin', usage: 'Pinterest Standard Pin' },
+  '9:16': { width: 1080, height: 1920, label: '9:16 Vertical', usage: 'Instagram Reels · Pinterest Idea' },
 };
 
 const TEMPLATE_OPTIONS: Array<{ id: VisualTemplateId; label: string }> = [

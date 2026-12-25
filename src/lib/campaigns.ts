@@ -32,7 +32,7 @@ const VALID_TONES: ToneOption[] = [
 ];
 
 const VALID_TEMPLATES = ['editorial', 'minimal-stat', 'bold-poster', 'quote-card'] as const;
-const VALID_RATIOS = ['1:1', '16:9', '4:5', '9:16'] as const;
+const VALID_RATIOS = ['1:1', '16:9', '4:5', '2:3', '9:16'] as const;
 
 export function generateSafeId(prefix: string): string {
   const rand =
@@ -63,15 +63,17 @@ function sanitizeHex(raw: string): string {
   return /^#[0-9a-fA-F]{6}$/.test((raw || '').trim()) ? raw.trim() : '#1D4ED8';
 }
 
-function sanitizeSocialCopy(sc: SocialCopyMap): SocialCopyMap {
+function sanitizeSocialCopy(sc: Partial<SocialCopyMap> | undefined): SocialCopyMap {
   return {
-    bluesky: String(sc.bluesky || '').slice(0, 600),
-    mastodon: String(sc.mastodon || '').slice(0, 1000),
-    linkedin: String(sc.linkedin || '').slice(0, 3000),
-    x: String(sc.x || '').slice(0, 600),
-    instagram: String(sc.instagram || '').slice(0, 2500),
-    telegram: String(sc.telegram || '').slice(0, 2000),
-    discord: String(sc.discord || '').slice(0, 2000),
+    pinterest: String(sc?.pinterest || '').slice(0, 1000),
+    instagram: String(sc?.instagram || '').slice(0, 2500),
+    facebook: String(sc?.facebook || '').slice(0, 3000),
+    bluesky: String(sc?.bluesky || '').slice(0, 600),
+    mastodon: String(sc?.mastodon || '').slice(0, 1000),
+    linkedin: String(sc?.linkedin || '').slice(0, 3000),
+    x: String(sc?.x || '').slice(0, 600),
+    telegram: String(sc?.telegram || '').slice(0, 2000),
+    discord: String(sc?.discord || '').slice(0, 2000),
   };
 }
 
@@ -125,7 +127,7 @@ export async function listUserCampaigns(uid: string): Promise<CampaignData[]> {
         urlSlug: data.urlSlug,
         articleMarkdown: data.articleMarkdown,
         hashtags: data.hashtags ?? [],
-        socialCopy: data.socialCopy,
+        socialCopy: sanitizeSocialCopy(data.socialCopy),
         visualConfig: data.visualConfig,
         status: data.status,
         createdAt: toDateOrNull(data.createdAt),
@@ -153,7 +155,7 @@ export async function listUserCampaigns(uid: string): Promise<CampaignData[]> {
             urlSlug: data.urlSlug,
             articleMarkdown: data.articleMarkdown,
             hashtags: data.hashtags ?? [],
-            socialCopy: data.socialCopy,
+            socialCopy: sanitizeSocialCopy(data.socialCopy),
             visualConfig: data.visualConfig,
             status: data.status,
             createdAt: toDateOrNull(data.createdAt),

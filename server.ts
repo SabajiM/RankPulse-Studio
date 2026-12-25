@@ -11,6 +11,7 @@ import {
   searchFreeStockImages,
 } from './server/freeImages.ts';
 import { dispatchAutoPublish, getPublishChannelStatuses } from './server/publishers.ts';
+import { getTempMedia } from './server/tempMedia.ts';
 import { assertAllowedImageProxyUrl } from './server/urlGuard.ts';
 import type { PublishPlatformId, VisualAspectRatio } from './src/types.ts';
 
@@ -134,6 +135,7 @@ async function startServer() {
         aspectRatio === '1:1' ||
         aspectRatio === '16:9' ||
         aspectRatio === '4:5' ||
+        aspectRatio === '2:3' ||
         aspectRatio === '9:16'
           ? aspectRatio
           : '16:9';
@@ -178,6 +180,19 @@ async function startServer() {
     }
   });
 
+  // Ephemeral media route for Instagram Graph API container fetch (unguessable 48-char hex token, 5m TTL)
+  app.get('/api/temp-media/:token', (req, res) => {
+    const token = String(req.params.token || '');
+    const media = getTempMedia(token);
+    if (!media) {
+      res.status(404).json({ error: 'Media item expired or not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', media.mimeType);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(media.buffer);
+  });
+
   // Protected Auto-Publish Dispatch Route (verifies Firebase Auth Bearer token)
   app.post('/api/publish', async (req, res) => {
     const verifiedUser = await verifyFirebaseBearerToken(req.headers.authorization);
@@ -198,6 +213,7 @@ async function startServer() {
         hashtags,
         socialCopy,
         imageDataUrl,
+        externalImageUrl,
       } = req.body ?? {};
 
       if (!Array.isArray(platforms) || platforms.length === 0) {
@@ -213,15 +229,21 @@ async function startServer() {
         articleMarkdown: String(articleMarkdown || '').slice(0, 12000),
         hashtags: Array.isArray(hashtags) ? hashtags.map(String).slice(0, 15) : [],
         socialCopy: {
+          pinterest: String(socialCopy?.pinterest || '').slice(0, 1000),
+          instagram: String(socialCopy?.instagram || '').slice(0, 2500),
+          facebook: String(socialCopy?.facebook || '').slice(0, 3000),
           bluesky: String(socialCopy?.bluesky || '').slice(0, 600),
           mastodon: String(socialCopy?.mastodon || '').slice(0, 1000),
           linkedin: String(socialCopy?.linkedin || '').slice(0, 3000),
           x: String(socialCopy?.x || '').slice(0, 600),
-          instagram: String(socialCopy?.instagram || '').slice(0, 2500),
           telegram: String(socialCopy?.telegram || '').slice(0, 2000),
           discord: String(socialCopy?.discord || '').slice(0, 2000),
         },
         imageDataUrl: typeof imageDataUrl === 'string' ? imageDataUrl : undefined,
+        externalImageUrl:
+          typeof externalImageUrl === 'string' && externalImageUrl.startsWith('https://')
+            ? externalImageUrl.slice(0, 500)
+            : undefined,
       });
 
       res.json({ results });
