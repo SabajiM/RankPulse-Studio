@@ -1,0 +1,6 @@
+{
+  "name": "RankPulse Studio",
+  "description": "Generate SEO-optimized content and social media visuals, and auto-publish across free social and blog APIs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

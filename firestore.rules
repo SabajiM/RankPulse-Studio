@@ -1,0 +1,248 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable security primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionalHttpsUrl(url, maxLen) {
+      return url is string && url.size() <= maxLen && (url == '' || url.matches('^https://.*$'));
+    }
+
+    function isValidSocialCopy(sc) {
+      return sc is map
+        && sc.keys().hasAll(['bluesky', 'mastodon', 'linkedin', 'x', 'instagram', 'telegram', 'discord'])
+        && sc.keys().hasOnly(['bluesky', 'mastodon', 'linkedin', 'x', 'instagram', 'telegram', 'discord'])
+        && sc.bluesky is string && sc.bluesky.size() <= 600
+        && sc.mastodon is string && sc.mastodon.size() <= 1000
+        && sc.linkedin is string && sc.linkedin.size() <= 3000
+        && sc.x is string && sc.x.size() <= 600
+        && sc.instagram is string && sc.instagram.size() <= 2500
+        && sc.telegram is string && sc.telegram.size() <= 2000
+        && sc.discord is string && sc.discord.size() <= 2000;
+    }
+
+    function isValidVisualConfig(vc) {
+      return vc is map
+        && vc.keys().hasAll([
+          'template',
+          'backdropId',
+          'accentHex',
+          'kicker',
+          'headline',
+          'subline',
+          'brandHandle',
+          'aspectRatio',
+          'externalImageUrl',
+          'imageCredit'
+        ])
+        && vc.keys().hasOnly([
+          'template',
+          'backdropId',
+          'accentHex',
+          'kicker',
+          'headline',
+          'subline',
+          'brandHandle',
+          'aspectRatio',
+          'externalImageUrl',
+          'imageCredit'
+        ])
+        && vc.template in ['editorial', 'minimal-stat', 'bold-poster', 'quote-card']
+        && vc.backdropId is string && vc.backdropId.size() <= 64
+        && vc.accentHex is string && vc.accentHex.size() <= 16 && vc.accentHex.matches('^#[0-9a-fA-F]{6}$')
+        && vc.kicker is string && vc.kicker.size() <= 60
+        && vc.headline is string && vc.headline.size() <= 140
+        && vc.subline is string && vc.subline.size() <= 220
+        && vc.brandHandle is string && vc.brandHandle.size() <= 60
+        && vc.aspectRatio in ['1:1', '16:9', '4:5', '9:16']
+        && isValidOptionalHttpsUrl(vc.externalImageUrl, 500)
+        && vc.imageCredit is string && vc.imageCredit.size() <= 120;
+    }
+
+    function isValidCampaign(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'topic',
+          'audience',
+          'tone',
+          'primaryKeyword',
+          'secondaryKeywords',
+          'seoTitle',
+          'metaDescription',
+          'urlSlug',
+          'articleMarkdown',
+          'hashtags',
+          'socialCopy',
+          'visualConfig',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'topic',
+          'audience',
+          'tone',
+          'primaryKeyword',
+          'secondaryKeywords',
+          'seoTitle',
+          'metaDescription',
+          'urlSlug',
+          'articleMarkdown',
+          'hashtags',
+          'socialCopy',
+          'visualConfig',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 200
+        && data.audience is string && data.audience.size() <= 160
+        && data.tone in ['authoritative', 'editorial', 'conversational', 'technical', 'concise']
+        && data.primaryKeyword is string && data.primaryKeyword.size() >= 1 && data.primaryKeyword.size() <= 100
+        && data.secondaryKeywords is list
+        && data.secondaryKeywords.size() <= 10
+        && (data.secondaryKeywords.size() == 0 || (data.secondaryKeywords[0] is string && data.secondaryKeywords[0].size() <= 80))
+        && data.seoTitle is string && data.seoTitle.size() >= 1 && data.seoTitle.size() <= 160
+        && data.metaDescription is string && data.metaDescription.size() <= 320
+        && data.urlSlug is string && data.urlSlug.size() >= 1 && data.urlSlug.size() <= 120 && data.urlSlug.matches('^[a-z0-9\\-]+$')
+        && data.articleMarkdown is string && data.articleMarkdown.size() <= 12000
+        && data.hashtags is list
+        && data.hashtags.size() <= 15
+        && (data.hashtags.size() == 0 || (data.hashtags[0] is string && data.hashtags[0].size() <= 60))
+        && isValidSocialCopy(data.socialCopy)
+        && isValidVisualConfig(data.visualConfig)
+        && data.status in ['draft', 'ready', 'published', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublishLog(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'campaignId',
+          'campaignTopic',
+          'platform',
+          'status',
+          'publishedUrl',
+          'message',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'campaignId',
+          'campaignTopic',
+          'platform',
+          'status',
+          'publishedUrl',
+          'message',
+          'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.campaignId)
+        && data.campaignTopic is string && data.campaignTopic.size() >= 1 && data.campaignTopic.size() <= 200
+        && data.platform in ['bluesky', 'mastodon', 'devto', 'hashnode', 'telegram', 'discord', 'linkedin', 'wordpress']
+        && data.status in ['published', 'failed']
+        && isValidOptionalHttpsUrl(data.publishedUrl, 500)
+        && data.message is string && data.message.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    match /campaigns/{campaignId} {
+      allow get: if isVerifiedUser()
+        && isValidId(campaignId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(campaignId)
+        && isValidCampaign(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().status in ['draft', 'ready'];
+
+      allow update: if isVerifiedUser()
+        && isValidId(campaignId)
+        && isValidCampaign(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'archived'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'topic',
+            'audience',
+            'tone',
+            'primaryKeyword',
+            'secondaryKeywords',
+            'seoTitle',
+            'metaDescription',
+            'urlSlug',
+            'articleMarkdown',
+            'hashtags',
+            'socialCopy',
+            'visualConfig',
+            'status',
+            'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(campaignId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    match /publishLogs/{logId} {
+      allow get: if isVerifiedUser()
+        && isValidId(logId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidPublishLog(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/campaigns/$(incoming().campaignId))
+        && get(/databases/$(database)/documents/campaigns/$(incoming().campaignId)).data.ownerId == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(logId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}
