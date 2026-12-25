@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { Check, Copy, ExternalLink, RefreshCw } from 'lucide-react';
-import type { ChannelStatusInfo, ImageProviderStatusInfo } from '../types';
+import type { AiProviderStatusInfo, ChannelStatusInfo, ImageProviderStatusInfo } from '../types';
 
 interface ChannelsDirectoryProps {
   publishChannels: ChannelStatusInfo[];
   imageProviders: ImageProviderStatusInfo[];
+  aiProviders: AiProviderStatusInfo[];
   onRefresh: () => void;
   isRefreshing: boolean;
 }
@@ -12,6 +13,7 @@ interface ChannelsDirectoryProps {
 export const ChannelsDirectory: React.FC<ChannelsDirectoryProps> = ({
   publishChannels,
   imageProviders,
+  aiProviders,
   onRefresh,
   isRefreshing,
 }) => {
@@ -187,6 +189,82 @@ export const ChannelsDirectory: React.FC<ChannelsDirectoryProps> = ({
                         className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-900"
                       >
                         Get Free Key
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* Section 3: AI Content Engine APIs (Gemini, Grok, DeepSeek, Groq, OpenRouter & Custom) */}
+      <div className="space-y-3">
+        <h3 className="text-sm font-semibold text-slate-900">
+          03. AI Content Engine APIs (Gemini, Grok, DeepSeek, Groq, OpenRouter & Custom)
+        </h3>
+        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/70 text-xs font-medium text-slate-500">
+                  <th className="py-3 px-4">AI Engine</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Capabilities & Tier</th>
+                  <th className="py-3 px-4">Required Secret Keys</th>
+                  <th className="py-3 px-4 text-right">Console</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {aiProviders.map((ai) => (
+                  <tr key={ai.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3.5 px-4 align-top">
+                      <div className="font-semibold text-slate-900">{ai.name}</div>
+                      <div className="text-xs font-mono text-slate-500 mt-0.5 truncate max-w-[200px]">
+                        {ai.modelLabel}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                      <span
+                        className={`text-xs font-semibold ${
+                          ai.configured ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {ai.configured ? 'Connected' : 'Not Configured'}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 align-top text-xs text-slate-600 max-w-xs leading-relaxed">
+                      {ai.freeTierSummary}
+                    </td>
+                    <td className="py-3.5 px-4 align-top">
+                      <div className="flex flex-col gap-1">
+                        {ai.envVars.map((envVar) => (
+                          <button
+                            key={envVar}
+                            type="button"
+                            onClick={() => handleCopyEnv(envVar)}
+                            className="inline-flex items-center gap-1.5 text-xs font-mono text-slate-700 hover:text-blue-700 text-left w-fit"
+                          >
+                            <span>{envVar}</span>
+                            {copiedEnv === envVar ? (
+                              <Check className="w-3 h-3 text-emerald-700" />
+                            ) : (
+                              <Copy className="w-3 h-3 text-slate-400" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                      <a
+                        href={ai.docsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-900"
+                      >
+                        API Keys
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     </td>

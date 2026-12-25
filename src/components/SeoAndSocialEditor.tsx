@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { Check, Copy, Download, FileText, Globe, Image as ImageIcon, Share2 } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  Globe,
+  Image as ImageIcon,
+  Share2,
+} from 'lucide-react';
 import type {
   ImageProviderStatusInfo,
   SocialCopyMap,
@@ -42,13 +51,17 @@ const SOCIAL_TABS: Array<{
   limit: number;
   hint: string;
 }> = [
+  { id: 'whatsapp', label: 'WhatsApp', limit: 1024, hint: 'WhatsApp Cloud API & direct WhatsApp share · supports image + caption' },
+  { id: 'threads', label: 'Threads', limit: 500, hint: 'Meta Threads API · conversational post + image' },
+  { id: 'tumblr', label: 'Tumblr', limit: 2000, hint: 'Tumblr API v2 (NPF) · editorial post + tags + visual' },
   { id: 'pinterest', label: 'Pinterest', limit: 500, hint: 'API v5 Pin · pair with 2:3 Pinterest Pin canvas' },
   { id: 'instagram', label: 'Instagram', limit: 2200, hint: 'Graph API · pair with 1:1 or 4:5 canvas' },
   { id: 'facebook', label: 'Facebook', limit: 2200, hint: 'Pages Graph API · native photo + post message' },
+  { id: 'x', label: 'X / Twitter', limit: 280, hint: 'X API v2 · free tier organic post' },
+  { id: 'reddit', label: 'Reddit', limit: 2500, hint: 'Reddit OAuth API · value-first subreddit discussion' },
   { id: 'bluesky', label: 'Bluesky', limit: 300, hint: 'AT Protocol · supports attached graphic' },
   { id: 'mastodon', label: 'Mastodon', limit: 500, hint: 'Fediverse · supports attached graphic' },
   { id: 'linkedin', label: 'LinkedIn', limit: 3000, hint: 'Professional feed · organic share' },
-  { id: 'x', label: 'X / Twitter', limit: 280, hint: 'Short-form thread opener' },
   { id: 'telegram', label: 'Telegram', limit: 1024, hint: 'Channel photo caption broadcast' },
   { id: 'discord', label: 'Discord', limit: 2000, hint: 'Webhook community embed' },
 ];
@@ -71,7 +84,7 @@ export const SeoAndSocialEditor: React.FC<SeoAndSocialEditorProps> = ({
   onCanvasReady,
 }) => {
   const [activeTab, setActiveTab] = useState<'seo' | 'social' | 'visual'>('seo');
-  const [activeSocial, setActiveSocial] = useState<SocialCopyPlatform>('pinterest');
+  const [activeSocial, setActiveSocial] = useState<SocialCopyPlatform>('threads');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const handleCopy = async (key: string, text: string) => {
@@ -137,7 +150,7 @@ export const SeoAndSocialEditor: React.FC<SeoAndSocialEditorProps> = ({
             }`}
           >
             <Share2 className="w-3.5 h-3.5" />
-            Social Copy (9)
+            Social Copy (13)
           </button>
           <button
             type="button"
@@ -383,6 +396,17 @@ export const SeoAndSocialEditor: React.FC<SeoAndSocialEditorProps> = ({
                   )}
                   {copiedKey === `social-${activeSocial}` ? 'Copied' : 'Copy Post'}
                 </button>
+                {activeSocial === 'whatsapp' && currentSocialText.trim().length > 0 && (
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(currentSocialText)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors whitespace-nowrap"
+                  >
+                    Share on WhatsApp
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
               </div>
             </div>
 

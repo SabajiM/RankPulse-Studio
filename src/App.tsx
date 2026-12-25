@@ -31,6 +31,7 @@ import {
 } from './lib/campaigns';
 import { auth, signInWithGoogle, signOutUser } from './lib/firebase';
 import type {
+  AiProviderId,
   CampaignData,
   CampaignStatus,
   ChannelsStatusResponse,
@@ -116,19 +117,27 @@ function createInitialDraft(): {
     ].join('\n'),
     hashtags: ['#SEO', '#SaaS', '#ContentMarketing', '#GrowthStrategy', '#IndieHackers', '#DigitalMarketing'],
     socialCopy: {
+      whatsapp:
+        '*New 2026 Playbook: Programmatic SEO for B2B SaaS*\n\nPaid ads keep getting pricier. Here is how top SaaS teams build compounding organic search traffic:\n- Target high-intent comparison & integration keywords\n- Back every page template with real structured data\n- Distribute visuals across WhatsApp, Threads, Pinterest & LinkedIn\n\nReply if you want the full template checklist.',
+      threads:
+        'Unpopular SEO opinion: most programmatic landing pages fail because they swap city names instead of adding real data. We just documented our 2026 B2B SaaS SEO architecture—curious what organic channels are actually converting for your team lately?',
+      tumblr:
+        'Paid acquisition keeps getting more expensive across every software niche, which is why durable, search-first editorial systems are having a quiet comeback.\n\nInstead of cranking out thin keyword pages, the winning 2026 approach pairs structured datasets, genuinely helpful comparisons, and crisp visual summaries distributed across open social platforms.',
       pinterest:
         'Programmatic SEO Playbook for B2B SaaS Startups (2026) — Learn how to design high-intent landing page templates, build compounding search traffic, and distribute visuals across social channels. Save this guide for your next growth sprint.',
       instagram:
         'Compounding organic traffic starts with high-utility content architecture.\n\nSave this 2026 B2B SaaS SEO workflow for your next launch sprint.\n\n#SEO #SaaS #ContentStrategy #GrowthMarketing',
       facebook:
-        'Paid acquisition costs keep climbing for B2B SaaS teams—so we put together our 2026 Programmatic SEO Playbook.\n\nInside the guide:\n- How to structure data-backed landing pages that avoid thin-content penalties\n- Picking high-intent long-tail keywords that convert\n- Distributing every new page across Pinterest, Instagram, Facebook, and open social feeds\n\nWhich organic growth channel has delivered the best ROI for your team this year?',
+        'Paid acquisition costs keep climbing for B2B SaaS teams—so we put together our 2026 Programmatic SEO Playbook.\n\nInside the guide:\n- How to structure data-backed landing pages that avoid thin-content penalties\n- Picking high-intent long-tail keywords that convert\n- Distributing every new page across Threads, Tumblr, Pinterest, Instagram, Facebook, and open social feeds\n\nWhich organic growth channel has delivered the best ROI for your team this year?',
+      x: 'Programmatic SEO only works when every page delivers original data, not swapped city names. Here is our 2026 B2B SaaS framework for compounding organic traffic. #SEO #SaaS',
+      reddit:
+        'After auditing dozens of B2B SaaS programmatic SEO rollouts over the past year, the biggest separator between pages that rank and pages that get deindexed is unique structured data per URL.\n\nKey lessons from our playbook:\n1. Start with high-intent comparison or integration queries rather than broad top-of-funnel glossaries.\n2. Include concrete tables, benchmarks, or calculators on every template page.\n3. Pair launches with native distribution across social and developer communities to accelerate crawling.\n\nHappy to share template breakdowns or answer questions about what worked for us.',
       bluesky:
         'Paid acquisition keeps getting pricier. Here is our 2026 playbook for building programmatic SEO pages that actually convert—plus multi-channel distribution workflows. #SEO #SaaS',
       mastodon:
         'Published our 2026 Programmatic SEO Playbook for B2B SaaS teams. Focus on structured datasets, real comparison utility, and native social distribution instead of thin pages. #SEO #SaaS #Marketing',
       linkedin:
         'Most programmatic SEO projects fail for one simple reason: thin templates with zero original data.\n\nIn our new 2026 SaaS playbook, we break down:\n- How to pick high-intent long-tail modifiers\n- Structuring page templates that earn real backlinks\n- Distributing every launch across open social networks\n\nWhat organic channel is driving your best signups right now?',
-      x: 'Programmatic SEO only works when every page delivers original data, not swapped city names. Here is our 2026 B2B SaaS framework for compounding organic traffic. #SEO #SaaS',
       telegram:
         'New SEO Playbook: How B2B SaaS startups scale organic traffic with data-backed programmatic pages and cross-platform distribution.',
       discord:
@@ -166,6 +175,8 @@ function StudioWorkspace() {
     'Minimalist modern software studio architecture in soft morning light, clean editorial photography, no text'
   );
   const [isGenerating, setIsGenerating] = useState(false);
+  const [aiProvider, setAiProvider] = useState<AiProviderId>('gemini');
+  const [generatedByLabel, setGeneratedByLabel] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
@@ -174,6 +185,7 @@ function StudioWorkspace() {
   const [channelsStatus, setChannelsStatus] = useState<ChannelsStatusResponse>({
     publishChannels: [],
     imageProviders: [],
+    aiProviders: [],
   });
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [selectedPlatforms, setSelectedPlatforms] = useState<PublishPlatformId[]>([]);
@@ -280,12 +292,18 @@ function StudioWorkspace() {
           tone: draft.tone,
           primaryKeyword: draft.primaryKeyword,
           brandHandle: draft.visualConfig.brandHandle || '@rankpulse',
+          provider: aiProvider,
         }),
       });
-      const data = (await resp.json()) as GeneratedSeoBundle & { error?: string };
+      const data = (await resp.json()) as GeneratedSeoBundle & {
+        generatedBy?: string;
+        error?: string;
+      };
       if (!resp.ok) {
         throw new Error(data.error || 'Failed to generate SEO campaign.');
       }
+
+      setGeneratedByLabel(data.generatedBy || null);
 
       setDraft((prev) => ({
         ...prev,
@@ -781,7 +799,7 @@ function StudioWorkspace() {
                       SEO & Social Campaign Generator
                     </h1>
                     <p className="text-sm text-slate-600 mt-1">
-                      Generate search-optimized articles, 9 platform-native social posts (including Pinterest, Instagram & Facebook), and high-resolution social graphics from one brief.
+                      Generate search-optimized articles, 13 platform-native social posts (WhatsApp, Threads, Tumblr, Pinterest, Instagram, Facebook & more), and social graphics using Gemini, Grok, DeepSeek, Groq, OpenRouter, or a custom AI API.
                     </p>
                   </div>
 
@@ -864,7 +882,7 @@ function StudioWorkspace() {
                     </select>
                   </div>
 
-                  <div className="lg:col-span-9">
+                  <div className="lg:col-span-6">
                     <label className="block text-xs font-medium text-slate-700 mb-1.5">
                       Target Audience
                     </label>
@@ -877,6 +895,41 @@ function StudioWorkspace() {
                       placeholder="Who are you writing for?"
                       className="w-full px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
                     />
+                  </div>
+
+                  <div className="lg:col-span-3">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-medium text-slate-700">AI Content Engine</label>
+                      <button
+                        type="button"
+                        onClick={() => setNavView('channels')}
+                        className="text-[11px] text-blue-700 hover:text-blue-900 font-medium"
+                      >
+                        Configure APIs
+                      </button>
+                    </div>
+                    <select
+                      disabled={isArchived}
+                      value={aiProvider}
+                      onChange={(e) => setAiProvider(e.target.value as AiProviderId)}
+                      className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-700/20 focus:border-blue-700"
+                    >
+                      {(channelsStatus.aiProviders.length > 0
+                        ? channelsStatus.aiProviders
+                        : [
+                            { id: 'gemini' as AiProviderId, name: 'Gemini (Default)', configured: true },
+                            { id: 'grok' as AiProviderId, name: 'Grok (xAI)', configured: false },
+                            { id: 'deepseek' as AiProviderId, name: 'DeepSeek', configured: false },
+                            { id: 'groq' as AiProviderId, name: 'Groq (Free Tier)', configured: false },
+                            { id: 'openrouter' as AiProviderId, name: 'OpenRouter (Free Models)', configured: false },
+                            { id: 'custom' as AiProviderId, name: 'Custom OpenAI-Compatible API', configured: false },
+                          ]
+                      ).map((prov) => (
+                        <option key={prov.id} value={prov.id}>
+                          {prov.name} {prov.configured ? '(Ready)' : '(Needs Secret)'}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="lg:col-span-3 flex items-end">
@@ -894,6 +947,12 @@ function StudioWorkspace() {
                     </button>
                   </div>
                 </div>
+
+                {generatedByLabel && !generateError && (
+                  <p className="text-xs text-slate-500 font-mono">
+                    Last generated with {generatedByLabel}
+                  </p>
+                )}
 
                 {generateError && (
                   <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3.5 py-2.5">
@@ -958,6 +1017,7 @@ function StudioWorkspace() {
             <ChannelsDirectory
               publishChannels={channelsStatus.publishChannels}
               imageProviders={channelsStatus.imageProviders}
+              aiProviders={channelsStatus.aiProviders}
               onRefresh={() => void fetchChannelsStatus()}
               isRefreshing={channelsLoading}
             />

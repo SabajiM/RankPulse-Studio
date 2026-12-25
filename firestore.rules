@@ -34,15 +34,19 @@ service cloud.firestore {
 
     function isValidSocialCopy(sc) {
       return sc is map
-        && sc.keys().hasAll(['pinterest', 'instagram', 'facebook', 'bluesky', 'mastodon', 'linkedin', 'x', 'telegram', 'discord'])
-        && sc.keys().hasOnly(['pinterest', 'instagram', 'facebook', 'bluesky', 'mastodon', 'linkedin', 'x', 'telegram', 'discord'])
+        && sc.keys().hasAll(['whatsapp', 'threads', 'tumblr', 'pinterest', 'instagram', 'facebook', 'x', 'reddit', 'bluesky', 'mastodon', 'linkedin', 'telegram', 'discord'])
+        && sc.keys().hasOnly(['whatsapp', 'threads', 'tumblr', 'pinterest', 'instagram', 'facebook', 'x', 'reddit', 'bluesky', 'mastodon', 'linkedin', 'telegram', 'discord'])
+        && sc.whatsapp is string && sc.whatsapp.size() <= 2000
+        && sc.threads is string && sc.threads.size() <= 1000
+        && sc.tumblr is string && sc.tumblr.size() <= 3000
         && sc.pinterest is string && sc.pinterest.size() <= 1000
         && sc.instagram is string && sc.instagram.size() <= 2500
         && sc.facebook is string && sc.facebook.size() <= 3000
+        && sc.x is string && sc.x.size() <= 600
+        && sc.reddit is string && sc.reddit.size() <= 3000
         && sc.bluesky is string && sc.bluesky.size() <= 600
         && sc.mastodon is string && sc.mastodon.size() <= 1000
         && sc.linkedin is string && sc.linkedin.size() <= 3000
-        && sc.x is string && sc.x.size() <= 600
         && sc.telegram is string && sc.telegram.size() <= 2000
         && sc.discord is string && sc.discord.size() <= 2000;
     }
@@ -170,7 +174,7 @@ service cloud.firestore {
         && data.ownerId == request.auth.uid
         && isValidId(data.campaignId)
         && data.campaignTopic is string && data.campaignTopic.size() >= 1 && data.campaignTopic.size() <= 200
-        && data.platform in ['pinterest', 'instagram', 'facebook', 'bluesky', 'mastodon', 'devto', 'hashnode', 'telegram', 'discord', 'linkedin', 'wordpress']
+        && data.platform in ['whatsapp', 'threads', 'tumblr', 'pinterest', 'instagram', 'facebook', 'x', 'reddit', 'bluesky', 'mastodon', 'linkedin', 'medium', 'devto', 'hashnode', 'telegram', 'discord', 'wordpress']
         && data.status in ['published', 'failed']
         && isValidOptionalHttpsUrl(data.publishedUrl, 500)
         && data.message is string && data.message.size() <= 500

@@ -42,6 +42,44 @@ export function getPublishChannelStatuses(): ChannelStatusInfo[] {
 
   return [
     {
+      id: 'whatsapp',
+      name: 'WhatsApp',
+      category: 'Community',
+      configured: Boolean(
+        process.env.WHATSAPP_PHONE_NUMBER_ID &&
+          process.env.WHATSAPP_ACCESS_TOKEN &&
+          process.env.WHATSAPP_RECIPIENT_PHONE
+      ),
+      supportsImage: true,
+      freeTierSummary: 'Free Meta WhatsApp Cloud API tier (1,000 service conversations/mo) with image + caption.',
+      docsUrl: 'https://developers.facebook.com/docs/whatsapp/cloud-api',
+      envVars: ['WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_RECIPIENT_PHONE'],
+      maxChars: 1024,
+    },
+    {
+      id: 'threads',
+      name: 'Threads',
+      category: 'Social Network',
+      configured: Boolean(process.env.THREADS_USER_ID && process.env.THREADS_ACCESS_TOKEN),
+      supportsImage: true,
+      freeTierSummary: 'Free Meta Threads API supporting conversational posts and image attachments.',
+      docsUrl: 'https://developers.facebook.com/docs/threads',
+      envVars: ['THREADS_USER_ID', 'THREADS_ACCESS_TOKEN'],
+      maxChars: 500,
+    },
+    {
+      id: 'tumblr',
+      name: 'Tumblr',
+      category: 'Social Network',
+      configured: Boolean(process.env.TUMBLR_BLOG_IDENTIFIER && process.env.TUMBLR_ACCESS_TOKEN),
+      supportsImage: true,
+      freeTierSummary: 'Free Tumblr API v2 (Neue Post Format) with rich editorial text, tags, and visuals.',
+      docsUrl: 'https://www.tumblr.com/oauth/apps',
+      envVars: ['TUMBLR_BLOG_IDENTIFIER', 'TUMBLR_ACCESS_TOKEN'],
+      maxChars: 2000,
+      accountHint: process.env.TUMBLR_BLOG_IDENTIFIER || undefined,
+    },
+    {
       id: 'pinterest',
       name: 'Pinterest',
       category: 'Social Network',
@@ -77,6 +115,29 @@ export function getPublishChannelStatuses(): ChannelStatusInfo[] {
       maxChars: 2200,
     },
     {
+      id: 'x',
+      name: 'X (Twitter)',
+      category: 'Social Network',
+      configured: Boolean(process.env.X_ACCESS_TOKEN),
+      supportsImage: false,
+      freeTierSummary: 'Free X API v2 write tier for publishing organic short-form posts.',
+      docsUrl: 'https://developer.x.com/',
+      envVars: ['X_ACCESS_TOKEN'],
+      maxChars: 280,
+    },
+    {
+      id: 'reddit',
+      name: 'Reddit',
+      category: 'Community',
+      configured: Boolean(process.env.REDDIT_ACCESS_TOKEN && process.env.REDDIT_SUBREDDIT),
+      supportsImage: false,
+      freeTierSummary: 'Free non-commercial Reddit OAuth API for submitting posts to your subreddit.',
+      docsUrl: 'https://www.reddit.com/prefs/apps',
+      envVars: ['REDDIT_ACCESS_TOKEN', 'REDDIT_SUBREDDIT'],
+      maxChars: 2500,
+      accountHint: process.env.REDDIT_SUBREDDIT ? `r/${process.env.REDDIT_SUBREDDIT.replace(/^r\//, '')}` : undefined,
+    },
+    {
       id: 'bluesky',
       name: 'Bluesky',
       category: 'Social Network',
@@ -99,6 +160,17 @@ export function getPublishChannelStatuses(): ChannelStatusInfo[] {
       envVars: ['MASTODON_INSTANCE_URL', 'MASTODON_ACCESS_TOKEN'],
       maxChars: 500,
       accountHint: mastodonHost,
+    },
+    {
+      id: 'medium',
+      name: 'Medium',
+      category: 'Developer Blog',
+      configured: Boolean(process.env.MEDIUM_INTEGRATION_TOKEN && process.env.MEDIUM_AUTHOR_ID),
+      supportsImage: false,
+      freeTierSummary: 'Free Medium Integration API for publishing full SEO Markdown articles and tags.',
+      docsUrl: 'https://medium.com/me/settings/security',
+      envVars: ['MEDIUM_INTEGRATION_TOKEN', 'MEDIUM_AUTHOR_ID'],
+      maxChars: null,
     },
     {
       id: 'devto',
@@ -961,17 +1033,480 @@ async function publishInstagram(payload: PublishPayload): Promise<PublishResultI
   };
 }
 
+async function publishThreads(payload: PublishPayload): Promise<PublishResultItem> {
+  const userId = process.env.THREADS_USER_ID;
+  const accessToken = process.env.THREADS_ACCESS_TOKEN;
+  if (!userId || !accessToken) {
+    return {
+      platform: 'threads',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Configure THREADS_USER_ID and THREADS_ACCESS_TOKEN in Settings > Secrets.',
+    };
+  }
+
+  const text = (payload.socialCopy.threads || payload.seoTitle).slice(0, 500);
+  let publicImageUrl = '';
+  const appUrlRaw = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const decoded = decodeImageDataUrl(payload.imageDataUrl);
+  if (decoded && appUrlRaw.startsWith('https://')) {
+    const token = storeTempMedia(decoded.buffer, decoded.mimeType);
+    publicImageUrl = `${appUrlRaw}/api/temp-media/${token}`;
+  } else if (payload.externalImageUrl && payload.externalImageUrl.startsWith('https://')) {
+    publicImageUrl = payload.externalImageUrl;
+  }
+
+  const containerParams: Record<string, string> = {
+    media_type: publicImageUrl ? 'IMAGE' : 'TEXT',
+    text,
+    access_token: accessToken,
+  };
+  if (publicImageUrl) {
+    containerParams.image_url = publicImageUrl;
+  }
+
+  const createResp = await fetch(
+    `https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(containerParams),
+    }
+  );
+  if (!createResp.ok) {
+    const errData = (await createResp.json().catch(() => ({}))) as { error?: { message?: string } };
+    return {
+      platform: 'threads',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        errData.error?.message?.slice(0, 220) ||
+        `Threads container creation failed (HTTP ${createResp.status}).`,
+    };
+  }
+  const container = (await createResp.json()) as { id?: string };
+  if (!container.id) {
+    return {
+      platform: 'threads',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Threads API did not return a creation container ID.',
+    };
+  }
+
+  const publishResp = await fetch(
+    `https://graph.threads.net/v1.0/${encodeURIComponent(userId)}/threads_publish`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        creation_id: container.id,
+        access_token: accessToken,
+      }),
+    }
+  );
+  if (!publishResp.ok) {
+    const errData = (await publishResp.json().catch(() => ({}))) as { error?: { message?: string } };
+    return {
+      platform: 'threads',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        errData.error?.message?.slice(0, 220) ||
+        `Threads publish failed (HTTP ${publishResp.status}).`,
+    };
+  }
+
+  const published = (await publishResp.json()) as { id?: string };
+  let permalink = '';
+  if (published.id) {
+    try {
+      const linkResp = await fetch(
+        `https://graph.threads.net/v1.0/${encodeURIComponent(published.id)}?fields=permalink&access_token=${encodeURIComponent(accessToken)}`
+      );
+      if (linkResp.ok) {
+        const linkData = (await linkResp.json()) as { permalink?: string };
+        if (typeof linkData.permalink === 'string' && linkData.permalink.startsWith('https://')) {
+          permalink = linkData.permalink;
+        }
+      }
+    } catch {
+      // Optional permalink lookup
+    }
+  }
+
+  return {
+    platform: 'threads',
+    status: 'published',
+    publishedUrl: permalink,
+    message: publicImageUrl ? 'Published image post to Threads.' : 'Published text post to Threads.',
+  };
+}
+
+async function publishTumblr(payload: PublishPayload): Promise<PublishResultItem> {
+  const blogIdentifier = process.env.TUMBLR_BLOG_IDENTIFIER;
+  const accessToken = process.env.TUMBLR_ACCESS_TOKEN;
+  if (!blogIdentifier || !accessToken) {
+    return {
+      platform: 'tumblr',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Configure TUMBLR_BLOG_IDENTIFIER and TUMBLR_ACCESS_TOKEN in Settings > Secrets.',
+    };
+  }
+
+  const contentBlocks: Array<Record<string, unknown>> = [
+    {
+      type: 'text',
+      subtype: 'heading1',
+      text: payload.seoTitle.slice(0, 160),
+    },
+  ];
+
+  let publicImageUrl = '';
+  const appUrlRaw = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const decoded = decodeImageDataUrl(payload.imageDataUrl);
+  if (decoded && appUrlRaw.startsWith('https://')) {
+    const token = storeTempMedia(decoded.buffer, decoded.mimeType);
+    publicImageUrl = `${appUrlRaw}/api/temp-media/${token}`;
+  } else if (payload.externalImageUrl && payload.externalImageUrl.startsWith('https://')) {
+    publicImageUrl = payload.externalImageUrl;
+  }
+
+  if (publicImageUrl) {
+    contentBlocks.push({
+      type: 'image',
+      media: [{ url: publicImageUrl }],
+      alt_text: payload.seoTitle.slice(0, 140),
+    });
+  }
+
+  const bodyText = (payload.socialCopy.tumblr || payload.metaDescription || payload.seoTitle).slice(
+    0,
+    2500
+  );
+  for (const para of bodyText.split(/\n{2,}/).filter((p) => p.trim().length > 0)) {
+    contentBlocks.push({ type: 'text', text: para.trim() });
+  }
+
+  const tags = payload.hashtags
+    .map((h) => h.replace(/^#/, '').trim())
+    .filter(Boolean)
+    .slice(0, 10)
+    .join(',');
+
+  const resp = await fetch(
+    `https://api.tumblr.com/v2/blog/${encodeURIComponent(blogIdentifier)}/posts`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        content: contentBlocks,
+        tags,
+        state: 'published',
+      }),
+    }
+  );
+
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    return {
+      platform: 'tumblr',
+      status: 'failed',
+      publishedUrl: '',
+      message: `Tumblr API v2 returned HTTP ${resp.status}${errText ? `: ${errText.slice(0, 150)}` : ''}`,
+    };
+  }
+
+  const data = (await resp.json()) as { response?: { id?: string | number } };
+  const postId = data.response?.id ? String(data.response.id) : '';
+  const blogSlug = blogIdentifier.replace(/\.tumblr\.com$/i, '');
+  const publishedUrl = postId
+    ? `https://www.tumblr.com/${encodeURIComponent(blogSlug)}/${encodeURIComponent(postId)}`
+    : '';
+  return {
+    platform: 'tumblr',
+    status: 'published',
+    publishedUrl,
+    message: `Published NPF post to ${blogIdentifier}.`,
+  };
+}
+
+async function publishX(payload: PublishPayload): Promise<PublishResultItem> {
+  const token = process.env.X_ACCESS_TOKEN;
+  if (!token) {
+    return {
+      platform: 'x',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Configure X_ACCESS_TOKEN in Settings > Secrets.',
+    };
+  }
+
+  const text = (payload.socialCopy.x || payload.seoTitle).slice(0, 280);
+  const resp = await fetch('https://api.x.com/2/tweets', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ text }),
+  });
+
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => '');
+    return {
+      platform: 'x',
+      status: 'failed',
+      publishedUrl: '',
+      message: `X API v2 returned HTTP ${resp.status}${errText ? `: ${errText.slice(0, 150)}` : ''}`,
+    };
+  }
+
+  const data = (await resp.json()) as { data?: { id?: string } };
+  const publishedUrl = data.data?.id ? `https://x.com/i/web/status/${encodeURIComponent(data.data.id)}` : '';
+  return {
+    platform: 'x',
+    status: 'published',
+    publishedUrl,
+    message: 'Published post to X (Twitter).',
+  };
+}
+
+async function publishReddit(payload: PublishPayload): Promise<PublishResultItem> {
+  const token = process.env.REDDIT_ACCESS_TOKEN;
+  const rawSub = process.env.REDDIT_SUBREDDIT;
+  if (!token || !rawSub) {
+    return {
+      platform: 'reddit',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Configure REDDIT_ACCESS_TOKEN and REDDIT_SUBREDDIT in Settings > Secrets.',
+    };
+  }
+
+  const subreddit = rawSub.trim().replace(/^\/?r\//i, '').replace(/[^a-zA-Z0-9_]/g, '');
+  if (!subreddit) {
+    return {
+      platform: 'reddit',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'REDDIT_SUBREDDIT must be a valid subreddit name.',
+    };
+  }
+
+  const resp = await fetch('https://oauth.reddit.com/api/submit', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'User-Agent': 'RankPulseStudio/1.0 (SEO & Social Publisher)',
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({
+      api_type: 'json',
+      kind: 'self',
+      sr: subreddit,
+      title: payload.seoTitle.slice(0, 290),
+      text: (payload.socialCopy.reddit || payload.articleMarkdown).slice(0, 10000),
+    }),
+  });
+
+  if (!resp.ok) {
+    return {
+      platform: 'reddit',
+      status: 'failed',
+      publishedUrl: '',
+      message: `Reddit API returned HTTP ${resp.status}.`,
+    };
+  }
+
+  const data = (await resp.json()) as {
+    json?: { errors?: Array<string[]>; data?: { url?: string } };
+  };
+  if (data.json?.errors && data.json.errors.length > 0) {
+    return {
+      platform: 'reddit',
+      status: 'failed',
+      publishedUrl: '',
+      message: data.json.errors[0].join(': ').slice(0, 220),
+    };
+  }
+
+  const url = data.json?.data?.url || '';
+  return {
+    platform: 'reddit',
+    status: 'published',
+    publishedUrl: url.startsWith('https://') ? url : '',
+    message: `Submitted discussion post to r/${subreddit}.`,
+  };
+}
+
+async function publishMedium(payload: PublishPayload): Promise<PublishResultItem> {
+  const token = process.env.MEDIUM_INTEGRATION_TOKEN;
+  const authorId = process.env.MEDIUM_AUTHOR_ID;
+  if (!token || !authorId) {
+    return {
+      platform: 'medium',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'Configure MEDIUM_INTEGRATION_TOKEN and MEDIUM_AUTHOR_ID in Settings > Secrets.',
+    };
+  }
+
+  const tags = payload.hashtags
+    .map((h) => h.replace(/^#/, '').trim())
+    .filter(Boolean)
+    .slice(0, 5);
+
+  const resp = await fetch(
+    `https://api.medium.com/v1/users/${encodeURIComponent(authorId)}/posts`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        title: payload.seoTitle.slice(0, 160),
+        contentFormat: 'markdown',
+        content: `# ${payload.seoTitle}\n\n${payload.articleMarkdown}`,
+        tags,
+        publishStatus: 'public',
+      }),
+    }
+  );
+
+  if (!resp.ok) {
+    return {
+      platform: 'medium',
+      status: 'failed',
+      publishedUrl: '',
+      message: `Medium API returned HTTP ${resp.status}.`,
+    };
+  }
+
+  const data = (await resp.json()) as { data?: { url?: string } };
+  const url = data.data?.url || '';
+  return {
+    platform: 'medium',
+    status: 'published',
+    publishedUrl: url.startsWith('https://') ? url : '',
+    message: 'Published SEO Markdown article to Medium.',
+  };
+}
+
+async function publishWhatsApp(payload: PublishPayload): Promise<PublishResultItem> {
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const accessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+  const rawRecipient = process.env.WHATSAPP_RECIPIENT_PHONE;
+  if (!phoneNumberId || !accessToken || !rawRecipient) {
+    return {
+      platform: 'whatsapp',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        'Configure WHATSAPP_PHONE_NUMBER_ID, WHATSAPP_ACCESS_TOKEN, and WHATSAPP_RECIPIENT_PHONE in Settings > Secrets.',
+    };
+  }
+
+  const recipient = rawRecipient.replace(/[^0-9]/g, '');
+  if (recipient.length < 7 || recipient.length > 15) {
+    return {
+      platform: 'whatsapp',
+      status: 'failed',
+      publishedUrl: '',
+      message: 'WHATSAPP_RECIPIENT_PHONE must be a valid E.164 phone number (digits only with country code).',
+    };
+  }
+
+  const messageText = (payload.socialCopy.whatsapp || payload.seoTitle).slice(0, 1024);
+  let publicImageUrl = '';
+  const appUrlRaw = (process.env.APP_URL || '').trim().replace(/\/+$/, '');
+  const decoded = decodeImageDataUrl(payload.imageDataUrl);
+  if (decoded && appUrlRaw.startsWith('https://')) {
+    const token = storeTempMedia(decoded.buffer, decoded.mimeType);
+    publicImageUrl = `${appUrlRaw}/api/temp-media/${token}`;
+  } else if (payload.externalImageUrl && payload.externalImageUrl.startsWith('https://')) {
+    publicImageUrl = payload.externalImageUrl;
+  }
+
+  const bodyPayload = publicImageUrl
+    ? {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: recipient,
+        type: 'image',
+        image: {
+          link: publicImageUrl,
+          caption: messageText,
+        },
+      }
+    : {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to: recipient,
+        type: 'text',
+        text: {
+          preview_url: true,
+          body: messageText,
+        },
+      };
+
+  const resp = await fetch(
+    `https://graph.facebook.com/v22.0/${encodeURIComponent(phoneNumberId)}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(bodyPayload),
+    }
+  );
+
+  if (!resp.ok) {
+    const errData = (await resp.json().catch(() => ({}))) as { error?: { message?: string } };
+    return {
+      platform: 'whatsapp',
+      status: 'failed',
+      publishedUrl: '',
+      message:
+        errData.error?.message?.slice(0, 220) ||
+        `WhatsApp Cloud API returned HTTP ${resp.status}.`,
+    };
+  }
+
+  return {
+    platform: 'whatsapp',
+    status: 'published',
+    publishedUrl: '',
+    message: publicImageUrl
+      ? 'Sent image broadcast via WhatsApp Cloud API.'
+      : 'Sent text message via WhatsApp Cloud API.',
+  };
+}
+
 const HANDLERS: Record<PublishPlatformId, (payload: PublishPayload) => Promise<PublishResultItem>> = {
+  whatsapp: publishWhatsApp,
+  threads: publishThreads,
+  tumblr: publishTumblr,
   pinterest: publishPinterest,
   instagram: publishInstagram,
   facebook: publishFacebook,
+  x: publishX,
+  reddit: publishReddit,
   bluesky: publishBluesky,
   mastodon: publishMastodon,
+  linkedin: publishLinkedIn,
+  medium: publishMedium,
   devto: publishDevto,
   hashnode: publishHashnode,
   telegram: publishTelegram,
   discord: publishDiscord,
-  linkedin: publishLinkedIn,
   wordpress: publishWordPress,
 };
 

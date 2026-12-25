@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
-import { generateSeoBundle } from './server/gemini.ts';
+import { getAiProviderStatuses, generateSeoWithProvider } from './server/aiProviders.ts';
 import {
   generateHuggingFaceImage,
   getImageProviderStatuses,
@@ -13,7 +13,7 @@ import {
 import { dispatchAutoPublish, getPublishChannelStatuses } from './server/publishers.ts';
 import { getTempMedia } from './server/tempMedia.ts';
 import { assertAllowedImageProxyUrl } from './server/urlGuard.ts';
-import type { PublishPlatformId, VisualAspectRatio } from './src/types.ts';
+import type { AiProviderId, PublishPlatformId, VisualAspectRatio } from './src/types.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,18 +78,31 @@ async function startServer() {
     res.json({
       publishChannels: getPublishChannelStatuses(),
       imageProviders: getImageProviderStatuses(),
+      aiProviders: getAiProviderStatuses(),
     });
   });
 
   // Generate SEO strategy, long-form article, multi-platform social copy, and visual blueprint
   app.post('/api/seo/generate', async (req, res) => {
     try {
-      const { topic, audience, tone, primaryKeyword, brandHandle } = req.body ?? {};
+      const { topic, audience, tone, primaryKeyword, brandHandle, provider } = req.body ?? {};
       if (typeof topic !== 'string' || topic.trim().length < 2) {
         res.status(400).json({ error: 'Topic must be at least 2 characters.' });
         return;
       }
-      const bundle = await generateSeoBundle({
+      const validProviders: AiProviderId[] = [
+        'gemini',
+        'grok',
+        'deepseek',
+        'groq',
+        'openrouter',
+        'custom',
+      ];
+      const selectedProvider: AiProviderId = validProviders.includes(provider as AiProviderId)
+        ? (provider as AiProviderId)
+        : 'gemini';
+
+      const bundle = await generateSeoWithProvider(selectedProvider, {
         topic,
         audience: typeof audience === 'string' ? audience : '',
         tone: typeof tone === 'string' ? tone : 'editorial',
@@ -229,13 +242,17 @@ async function startServer() {
         articleMarkdown: String(articleMarkdown || '').slice(0, 12000),
         hashtags: Array.isArray(hashtags) ? hashtags.map(String).slice(0, 15) : [],
         socialCopy: {
+          whatsapp: String(socialCopy?.whatsapp || '').slice(0, 2000),
+          threads: String(socialCopy?.threads || '').slice(0, 1000),
+          tumblr: String(socialCopy?.tumblr || '').slice(0, 3000),
           pinterest: String(socialCopy?.pinterest || '').slice(0, 1000),
           instagram: String(socialCopy?.instagram || '').slice(0, 2500),
           facebook: String(socialCopy?.facebook || '').slice(0, 3000),
+          x: String(socialCopy?.x || '').slice(0, 600),
+          reddit: String(socialCopy?.reddit || '').slice(0, 3000),
           bluesky: String(socialCopy?.bluesky || '').slice(0, 600),
           mastodon: String(socialCopy?.mastodon || '').slice(0, 1000),
           linkedin: String(socialCopy?.linkedin || '').slice(0, 3000),
-          x: String(socialCopy?.x || '').slice(0, 600),
           telegram: String(socialCopy?.telegram || '').slice(0, 2000),
           discord: String(socialCopy?.discord || '').slice(0, 2000),
         },

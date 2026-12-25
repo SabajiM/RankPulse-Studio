@@ -8,27 +8,37 @@ export type ToneOption =
 export type CampaignStatus = 'draft' | 'ready' | 'published' | 'archived';
 
 export type SocialCopyPlatform =
+  | 'whatsapp'
+  | 'threads'
+  | 'tumblr'
   | 'pinterest'
   | 'instagram'
   | 'facebook'
+  | 'x'
+  | 'reddit'
   | 'bluesky'
   | 'mastodon'
   | 'linkedin'
-  | 'x'
   | 'telegram'
   | 'discord';
 
 export type PublishPlatformId =
+  | 'whatsapp'
+  | 'threads'
+  | 'tumblr'
   | 'pinterest'
   | 'instagram'
   | 'facebook'
+  | 'x'
+  | 'reddit'
   | 'bluesky'
   | 'mastodon'
+  | 'linkedin'
+  | 'medium'
   | 'devto'
   | 'hashnode'
   | 'telegram'
   | 'discord'
-  | 'linkedin'
   | 'wordpress';
 
 export type VisualTemplateId =
@@ -41,14 +51,20 @@ export type VisualAspectRatio = '1:1' | '16:9' | '4:5' | '2:3' | '9:16';
 
 export type FreeImageProviderId = 'huggingface' | 'pexels' | 'pixabay' | 'unsplash';
 
+export type AiProviderId = 'gemini' | 'grok' | 'deepseek' | 'groq' | 'openrouter' | 'custom';
+
 export interface SocialCopyMap {
+  whatsapp: string;
+  threads: string;
+  tumblr: string;
   pinterest: string;
   instagram: string;
   facebook: string;
+  x: string;
+  reddit: string;
   bluesky: string;
   mastodon: string;
   linkedin: string;
-  x: string;
   telegram: string;
   discord: string;
 }
@@ -135,9 +151,20 @@ export interface ImageProviderStatusInfo {
   envVars: string[];
 }
 
+export interface AiProviderStatusInfo {
+  id: AiProviderId;
+  name: string;
+  modelLabel: string;
+  configured: boolean;
+  freeTierSummary: string;
+  docsUrl: string;
+  envVars: string[];
+}
+
 export interface ChannelsStatusResponse {
   publishChannels: ChannelStatusInfo[];
   imageProviders: ImageProviderStatusInfo[];
+  aiProviders: AiProviderStatusInfo[];
 }
 
 export interface StockPhotoResult {

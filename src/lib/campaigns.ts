@@ -65,13 +65,17 @@ function sanitizeHex(raw: string): string {
 
 function sanitizeSocialCopy(sc: Partial<SocialCopyMap> | undefined): SocialCopyMap {
   return {
+    whatsapp: String(sc?.whatsapp || '').slice(0, 2000),
+    threads: String(sc?.threads || '').slice(0, 1000),
+    tumblr: String(sc?.tumblr || '').slice(0, 3000),
     pinterest: String(sc?.pinterest || '').slice(0, 1000),
     instagram: String(sc?.instagram || '').slice(0, 2500),
     facebook: String(sc?.facebook || '').slice(0, 3000),
+    x: String(sc?.x || '').slice(0, 600),
+    reddit: String(sc?.reddit || '').slice(0, 3000),
     bluesky: String(sc?.bluesky || '').slice(0, 600),
     mastodon: String(sc?.mastodon || '').slice(0, 1000),
     linkedin: String(sc?.linkedin || '').slice(0, 3000),
-    x: String(sc?.x || '').slice(0, 600),
     telegram: String(sc?.telegram || '').slice(0, 2000),
     discord: String(sc?.discord || '').slice(0, 2000),
   };
