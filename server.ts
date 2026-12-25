@@ -23,6 +23,12 @@ interface FirebaseWebConfig {
 }
 
 function loadFirebaseApiKey(): string {
+  const envKey = (
+    process.env.FIREBASE_WEB_API_KEY ||
+    process.env.VITE_FIREBASE_API_KEY ||
+    ''
+  ).trim();
+  if (envKey) return envKey;
   try {
     const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
     const raw = fs.readFileSync(configPath, 'utf-8');
